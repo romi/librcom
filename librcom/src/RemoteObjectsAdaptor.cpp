@@ -28,7 +28,8 @@
 namespace rcom {
 
         RemoteObjectsAdaptor::RemoteObjectsAdaptor()
-                : map_()
+                : map_(),
+                  object_stores_()
         {
         }
         
@@ -64,6 +65,21 @@ namespace rcom {
 
         IRPCHandler& RemoteObjectsAdaptor::get_adaptor(const std::string& id)
         {
+                if (in_map(id)) {
+                        return get_adaptor_from_map(id);
+                } else {
+                        return get_adaptor_from_stores(id);
+                }
+        }
+
+        bool RemoteObjectsAdaptor::in_map(const std::string& id)
+        {
+                ObjectMap::iterator it = map_.find(id);
+                return (it != map_.end());
+        }
+
+        IRPCHandler& RemoteObjectsAdaptor::get_adaptor_from_map(const std::string& id)
+        {
                 ObjectMap::iterator it = map_.find(id);
                 if (it != map_.end()) {
                         return it->second;
@@ -74,9 +90,27 @@ namespace rcom {
                 }
         }
 
+        IRPCHandler& RemoteObjectsAdaptor::get_adaptor_from_stores(const std::string& id)
+        {
+                for (size_t i = 0; i < object_stores_.size(); i++) {
+                        if (object_stores_[i].first.has_object(id)) {
+                                return object_stores_[i].second;
+                        }
+                }
+                std::string message = "Can't find object with given id: ";
+                message += id;
+                throw std::runtime_error(message.c_str());
+        }
+        
         void RemoteObjectsAdaptor::add(const std::string& id, IRPCHandler& ptr)
         {
                 map_.insert(std::pair<std::string, IRPCHandler&>(id, ptr));
+        }
+
+        void RemoteObjectsAdaptor::add(IRemoteObjectStore& store,
+                                       IRPCHandler& adaptor)
+        {
+                object_stores_.emplace_back(store, adaptor);
         }
 }
 

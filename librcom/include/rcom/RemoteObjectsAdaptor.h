@@ -25,10 +25,13 @@
 #define _LIBRCOM_REMOTEOBJECTSADAPTOR_H
 
 #include "rcom/IRPCHandler.h"
+#include "rcom/IRemoteObjectStore.h"
 
 namespace rcom {
 
         using ObjectMap = std::map<std::string, IRPCHandler&>;
+        using ObjectStoreVector = std::vector<std::pair<IRemoteObjectStore&,
+                                                        IRPCHandler&>>;
         
         class RemoteObjectsAdaptor : public rcom::IRPCHandler
         {
@@ -37,14 +40,20 @@ namespace rcom {
                 static const constexpr char *kObjectID = "object-id";
                 
                 ObjectMap map_;
-
+                ObjectStoreVector object_stores_;
+                
+                bool in_map(const std::string& id);
                 rcom::IRPCHandler& get_adaptor(const std::string& id);
+                rcom::IRPCHandler& get_adaptor_from_map(const std::string& id);
+                rcom::IRPCHandler& get_adaptor_from_stores(const std::string& id);
                 
         public:
                 RemoteObjectsAdaptor();
                 ~RemoteObjectsAdaptor() override = default;
 
                 void add(const std::string& id,
+                         IRPCHandler& adaptor);
+                void add(IRemoteObjectStore& store,
                          IRPCHandler& adaptor);
                 
                 void execute(const std::string& id,
