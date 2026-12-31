@@ -18,10 +18,11 @@ def get_local_ip():
 
 class RcomServer(object):
 
-    def __init__(self, topic, handler, host, port, registry_ip=None):
+    def __init__(self, topic, handler, host, port, registry_ip=None, type='rpc'):
         print('init')
         self.registry_ip = registry_ip
         self.topic = topic
+        self.type = type
         self.handler = handler
         self.host, self.port = host, port
         
@@ -35,7 +36,7 @@ class RcomServer(object):
 
     def _register(self):
         registry = RcomRegistry(self.registry_ip)
-        registry.set(self.topic, f'{self.host}:{self.port}')
+        registry.set(self.topic, f'{self.host}:{self.port}', self.type)
 
     async def _server(self):
         print('server')

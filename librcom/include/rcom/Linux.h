@@ -55,7 +55,7 @@ namespace  rcom {
                 double time() override;
                 void sleep(double seconds) override;
                 ssize_t getrandom(void *buf, size_t buflen, unsigned int flags) override;
-                WaitStatus wait(int sockfd, int timeout) override;
+                WaitStatus wait(int sockfd, int timeout_ms) override;
                 std::string local_ip() override;
                 void set_local_ip(const std::string& ip) override;
                 

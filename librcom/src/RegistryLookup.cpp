@@ -28,6 +28,10 @@
 #include <netinet/in.h>
 #include <unistd.h>
 #include <stdexcept>
+#include <chrono>
+#include <algorithm>
+#include <cerrno>
+#include <poll.h>
 
 #include "rcom/RegistryLookup.h"
 
@@ -38,6 +42,19 @@ namespace rcom {
                   socket_(-1),
                   address_()
         {
+        }
+
+        RegistryLookup::~RegistryLookup()
+        {
+                close_socket();
+        }
+
+        void RegistryLookup::close_socket()
+        {
+                if (socket_ >= 0) {
+                        close(socket_);
+                        socket_ = -1;
+                }
         }
 
         void RegistryLookup::create_socket()
@@ -51,7 +68,7 @@ namespace rcom {
                 int broadcastEnable = 1;
                 if (setsockopt(socket_, SOL_SOCKET, SO_BROADCAST,
                                &broadcastEnable, sizeof(broadcastEnable)) < 0) {
-                        close(socket_);
+                        close_socket();
                         throw std::runtime_error("Failed to enable broadcast.");
                 }
 
@@ -60,7 +77,7 @@ namespace rcom {
                 tv.tv_sec = 15;
                 tv.tv_usec = 0;
                 if (setsockopt(socket_, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv)) < 0) {
-                        close(socket_);
+                        close_socket();
                         throw std::runtime_error("Failed to set the timeout.");
                 }
         }
@@ -81,7 +98,6 @@ namespace rcom {
                                            (struct sockaddr*) &serverAddr,
                                            sizeof(serverAddr));
                 if (bytesSent < 0) {
-                        close(socket_);
                         throw std::runtime_error("Failed to send broadcast message.");
                 }
         }
@@ -102,17 +118,54 @@ namespace rcom {
                 }
         }
 
+        /* Waits up to kAttemptTimeout seconds for a reply, in short
+         * steps so that a cancellation is noticed quickly. */
+        void RegistryLookup::wait_for_response(const std::function<bool()>& cancelled)
+        {
+                using clock = std::chrono::steady_clock;
+                auto deadline = clock::now() + std::chrono::duration<double>(kAttemptTimeout);
+                
+                while (address_.empty()) {
+                        if (cancelled())
+                                throw std::runtime_error("RegistryLookup: cancelled");
+
+                        auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                deadline - clock::now()).count();
+                        if (remaining <= 0)
+                                return;
+                        
+                        struct pollfd fds[1];
+                        fds[0].fd = socket_;
+                        fds[0].events = POLLIN;
+                        fds[0].revents = 0;
+                        int wait_ms = (int) std::min<long long>(remaining, kPollInterval);
+                        int rc = poll(fds, 1, wait_ms);
+                        if (rc > 0) {
+                                get_response();
+                        } else if (rc < 0 && errno != EINTR) {
+                                throw std::runtime_error("RegistryLookup: poll failed");
+                        }
+                }
+        }
+
         std::string RegistryLookup::lookup()
         {
+                return lookup([]() { return false; });
+        }
+        
+        std::string RegistryLookup::lookup(const std::function<bool()>& cancelled)
+        {
                 create_socket();
-
-                for (int i = 0; i < 8; i++) {
-                        send_message();
-                        get_response();
-                        if (!address_.empty())
-                                break;
+                try {
+                        for (int i = 0; i < kAttempts && address_.empty(); i++) {
+                                send_message();
+                                wait_for_response(cancelled);
+                        }
+                } catch (...) {
+                        close_socket();
+                        throw;
                 }
-                close(socket_);
+                close_socket();
                 
                 if (address_.empty()) {
                         throw std::runtime_error("Failed to receive data.");

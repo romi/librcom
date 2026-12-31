@@ -27,6 +27,11 @@
 namespace rcom {
 
         static const constexpr char *kID = "id";
+        /* Per-request sequence number, set by the client and echoed
+         * by the server in JSON replies. It lets the client match a
+         * reply to its request. ("id" names the target object, not
+         * the request.) */
+        static const constexpr char *kSeq = "seq";
         static const constexpr char *kMethod = "method";
         static const constexpr char *kParams = "params";
         static const constexpr char *kResult = "result";

@@ -21,6 +21,7 @@
   <http://www.gnu.org/licenses/>.
 
  */
+#include <mutex>
 #include "rcom/Log.h"
 #include "rcom/RegistryServer.h"
 #include "rcom/Address.h"
@@ -29,24 +30,39 @@
 
 namespace rcom {
 
+        // Guards the two variables below: set_address() may be called
+        // while a MessageHub's register thread calls get_address().
+        static std::mutex registry_address_mutex_;
         static bool use_registry_address_ = false;
         static Address registry_address_;
 
         void RegistryServer::get_address(IAddress& address)
         {
+                get_address(address, []() { return false; });
+        }
+
+        void RegistryServer::get_address(IAddress& address,
+                                         const std::function<bool()>& cancelled)
+        {
                 // FIXME
                 std::string address_string;
-                if (use_registry_address_) {
-                        address_string = registry_address_.tostring();
-                } else {
+                bool use_registry_address;
+                {
+                        std::lock_guard<std::mutex> lock(registry_address_mutex_);
+                        use_registry_address = use_registry_address_;
+                        if (use_registry_address)
+                                address_string = registry_address_.tostring();
+                }
+                if (!use_registry_address) {
                         RegistryLookup lookup(kLookupPort);
-                        address_string = lookup.lookup(); // Hmmm...                        
+                        address_string = lookup.lookup(cancelled); // Hmmm...                        
                 }
                 address.set(address_string);
         }
         
         void RegistryServer::set_address(const char *ip)
         {
+                std::lock_guard<std::mutex> lock(registry_address_mutex_);
                 registry_address_.set(ip, kRegistryPort);
                 use_registry_address_ = true;
         }
@@ -115,9 +131,9 @@ namespace rcom {
                 }
         }
         
-        void RegistryServer::assert_type(const std::string& topic)
+        void RegistryServer::assert_type(const std::string& type)
         {
-                if (!is_valid_name(topic)) {
+                if (!is_valid_name(type)) {
                         throw std::runtime_error("Invalid type string");
                 }
         }
@@ -161,7 +177,7 @@ namespace rcom {
                         Address address(address_string);
 
                         assert_topic(topic);
-                        assert_type(topic);
+                        assert_type(type);
                         
                         set(topic, address, type);
                         send_success(websocket);

@@ -243,8 +243,10 @@ namespace rcom {
         {
                 bool found = false;
                 try {
-                        address_string = jsonobj["address"];
-                        found = true;
+                        if (jsonobj.contains("address")) {
+                                address_string = jsonobj["address"];
+                                found = true;
+                        }
                 } catch (nlohmann::json::exception& jerr) {
                         log_err(log_, "rcom::RegistryProxy::get_address %s", jerr.what());
                         throw std::runtime_error("RegistryProxy: invalid response");

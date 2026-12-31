@@ -24,6 +24,7 @@
 #ifndef _LIBRCOM_REGISTRYLOOKUP_H_
 #define _LIBRCOM_REGISTRYLOOKUP_H_
 
+#include <functional>
 #include "rcom/IRegistryLookup.h"
 
 namespace rcom {
@@ -35,15 +36,26 @@ namespace rcom {
                 int socket_;
                 std::string address_;
                 
+                static constexpr int kAttempts = 8;
+                static constexpr double kAttemptTimeout = 15.0; // seconds
+                static constexpr int kPollInterval = 250;       // milliseconds
+
                 void create_socket();
+                void close_socket();
                 void send_message();
                 void get_response();
+                void wait_for_response(const std::function<bool()>& cancelled);
 
         public:
                 RegistryLookup(uint16_t port);
-                ~RegistryLookup() override = default;
+                ~RegistryLookup() override;
 
                 std::string lookup() override;
+
+                /* Same as lookup(), but gives up, by throwing
+                 * std::runtime_error, soon after cancelled()
+                 * returns true. */
+                std::string lookup(const std::function<bool()>& cancelled);
         };
 }
 

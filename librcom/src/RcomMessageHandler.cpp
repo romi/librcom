@@ -64,18 +64,25 @@ namespace rcom {
                                         params = request[kParams];
 
                                 handler_.execute(id, method, params, result, error);
-                                
+                                if (error.code != 0) {
+                                        // Errors are sent as a JSON text
+                                        // message; a binary message
+                                        // always means success.
+                                        response = construct_response(id, method, error);
+                                }
+
                         } else {
                                 response = construct_response(id, kUnknownMethod, error);
                         }
                 } else {
                         response = construct_response(kNoID, kUnknownMethod, error);
                 }
- 
+
                 if (error.code == 0) {
                         websocket.send(result, kBinaryMessage);
                         
                 } else {
+                        copy_seq(request, response);
                         MemBuffer serialised;
                         serialised.append(response.dump());
                         websocket.send(serialised, kTextMessage);
@@ -114,9 +121,21 @@ namespace rcom {
                         response = construct_response(kNoID, kUnknownMethod, error);
                 }
                 
+                copy_seq(request, response);
                 MemBuffer serialised;
                 serialised.append(response.dump());
                 websocket.send(serialised, kTextMessage);
+        }
+
+        /* Echo the client's sequence number so it can match the
+         * reply to its request. */
+        void RcomMessageHandler::copy_seq(nlohmann::json& request,
+                                          nlohmann::json& response)
+        {
+                if (request.is_object() && request.contains(kSeq)
+                    && response.is_object()) {
+                        response[kSeq] = request[kSeq];
+                }
         }
         
         nlohmann::json RcomMessageHandler::parse_request(MemBuffer& message,

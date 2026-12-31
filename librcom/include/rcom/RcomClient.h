@@ -24,6 +24,8 @@
 #ifndef _LIBRCOM_RCOMCLIENT_H
 #define _LIBRCOM_RCOMCLIENT_H
 
+#include <deque>
+#include <cstdint>
 #include <memory>
 #include "rcom/IMessageLink.h"
 #include "rcom/IRPCClient.h"
@@ -39,6 +41,12 @@ namespace rcom {
                 ILog& log_;
                 MemBuffer buffer_;
                 double timeout_;
+                uint64_t next_seq_;
+                /* Sequence numbers of requests that timed out and
+                 * whose late reply may still arrive, oldest first. */
+                std::deque<uint64_t> unanswered_;
+
+                static constexpr size_t kMaxUnanswered = 64;
                 
                 void try_execute(const std::string& id, const std::string& method,
                                  nlohmann::json &params, nlohmann::json &result,
@@ -46,11 +54,19 @@ namespace rcom {
                 void try_execute(const std::string& id, const std::string& method,
                                  nlohmann::json &params, MemBuffer& result,
                                  RPCError &error);
-                void make_request(const std::string& id, const std::string& method,
-                                  nlohmann::json &params);
+                uint64_t make_request(const std::string& id,
+                                      const std::string& method,
+                                      nlohmann::json &params);
                 bool send_request(MessageType type, RPCError &error);
-                bool receive_response(MemBuffer& buffer, RPCError &error);
-                void parse_response(nlohmann::json &result, RPCError &error);
+                bool receive_response(uint64_t seq, MessageType expected_type,
+                                      MemBuffer& buffer, nlohmann::json& response,
+                                      RPCError &error);
+                bool is_reply(uint64_t seq, MessageType expected_type,
+                              MemBuffer& buffer, nlohmann::json& response);
+                void remember_unanswered(uint64_t seq);
+                void forget_unanswered_up_to(const nlohmann::json& seq);
+                void parse_response(nlohmann::json& response, nlohmann::json &result,
+                                    RPCError &error);
                 void set_error(RPCError &error);
                         
         public:

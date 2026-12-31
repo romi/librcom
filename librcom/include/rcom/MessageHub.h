@@ -24,6 +24,9 @@
 #ifndef _LIBRCOM_MESSAGEHUB_H_
 #define _LIBRCOM_MESSAGEHUB_H_
 
+#include <atomic>
+#include <condition_variable>
+#include <mutex>
 #include <memory>
 #include <thread>
 #include "rcom/ISystem.h"
@@ -44,7 +47,10 @@ namespace rcom {
                 ILog& log_;
                 ISystem& system_;
                 std::thread thread_;
-                bool done_;
+                std::atomic<bool> done_;
+                // Used to wake up the register thread when stopping.
+                std::mutex done_mutex_;
+                std::condition_variable done_cv_;
                 
                 void stop_register_thread();
                 void update_register();

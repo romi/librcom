@@ -22,6 +22,7 @@
 
  */
 #include <stdexcept>
+#include <chrono>
 #include "rcom/Log.h"
 #include "rcom/MessageHub.h"
 #include "rcom/WebSocketServer.h"
@@ -75,7 +76,9 @@ namespace rcom {
                   log_(log),
                   system_(system),
                   thread_(),
-                  done_(false)
+                  done_(false),
+                  done_mutex_(),
+                  done_cv_()
         {
                 if (nullptr == server_) {
                         log_err(log_, "MessageHub: Invalid server socket");
@@ -105,7 +108,8 @@ namespace rcom {
         void MessageHub::register_topic()
         {
                 Address registry_address;
-                RegistryServer::get_address(registry_address);
+                RegistryServer::get_address(registry_address,
+                                            [this]() { return done_.load(); });
 
                 std::unique_ptr<IWebSocket> registry_socket
                         = socket_factory_->new_client_side_websocket(registry_address);
@@ -138,7 +142,11 @@ namespace rcom {
         
         void MessageHub::stop_register_thread()
         {
-                done_ = true;
+                {
+                        std::lock_guard<std::mutex> lock(done_mutex_);
+                        done_ = true;
+                }
+                done_cv_.notify_all();
                 if (thread_.joinable())
                         thread_.join();
         }
@@ -153,7 +161,12 @@ namespace rcom {
                                 log_err(log_, "MessageHub::update_register: "
                                         "caught unknown excpetion");
                         }
-                        system_.sleep(3);
+                        // Wait 3 s before registering again, but wake
+                        // up immediately when stop_register_thread() is
+                        // called.
+                        std::unique_lock<std::mutex> lock(done_mutex_);
+                        done_cv_.wait_for(lock, std::chrono::seconds(3),
+                                          [this]() { return done_.load(); });
                 }
         }
 }

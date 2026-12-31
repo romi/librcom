@@ -24,6 +24,7 @@
 #ifndef _LIBRCOM_REGISTRYSERVER_H
 #define _LIBRCOM_REGISTRYSERVER_H
 
+#include <functional>
 #include "rcom/MemBuffer.h"
 #include "rcom/json.hpp"
 #include "rcom/ILog.h"
@@ -41,6 +42,9 @@ namespace rcom {
         public:
                 static const uint16_t kRegistryPort = 10101;
                 static void get_address(IAddress& address);
+                /* Gives up, by throwing, soon after cancelled() returns true. */
+                static void get_address(IAddress& address,
+                                        const std::function<bool()>& cancelled);
                 static void set_address(const char *ip);        
                 
         protected:

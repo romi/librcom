@@ -15,16 +15,16 @@ class RcomRegistry():
     def get(self, topic):
         response = self._execute({'request': 'get', 'topic': topic})
         if 'address' in response:
-            print(f"Connecting to '{topic}' at ws://{response['address']}")
             self.connection = websocket.create_connection(f"ws://{response['address']}")
         else:
             raise RuntimeError(f'Failed to obtain the address for "{topic}"')
         return response['address']
         
-    def set(self, topic, address):
+    def set(self, topic, address, type='rpc'):
         response = self._execute({'request': 'register',
                                   'topic': topic,
-                                  'address': address})
+                                  'address': address,
+                                  'type': type})
         
     def _execute(self, cmd):
         result = None

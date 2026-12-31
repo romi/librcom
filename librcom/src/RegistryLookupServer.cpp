@@ -94,18 +94,14 @@ namespace rcom {
                                                      (struct sockaddr*) &clientAddr,
                                                      &clientAddrLen);
 
-                        if (bytesRead == EAGAIN) {
-                                //std::cerr << "Failed to receive data." << std::endl;
-                                continue;
-                        } else if (bytesRead < 0) {
-                                //std::cerr << "Failed to receive data." << std::endl;
-                                continue;
-                        } else {
+                        if (bytesRead >= 0) {
                                 sendto(socket_, address_.c_str(), address_.length(), 0,
                                        (struct sockaddr*)& clientAddr, clientAddrLen);
+                        } else {
+                                // No pending request (EAGAIN/EWOULDBLOCK) or a
+                                // receive error: wait a bit before polling again.
+                                system_.sleep(0.020);
                         }
-                        
-                        system_.sleep(0.020);
                 }
         }
 

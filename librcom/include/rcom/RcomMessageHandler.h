@@ -42,6 +42,7 @@ namespace rcom {
                 nlohmann::json parse_request(MemBuffer& message, RPCError& error);
                 std::string get_method(nlohmann::json& request, RPCError& error);
                 std::string get_id(nlohmann::json& request, RPCError& error);
+                void copy_seq(nlohmann::json& request, nlohmann::json& response);
 
                 nlohmann::json construct_response(const std::string& id,
                                                   const std::string& method,

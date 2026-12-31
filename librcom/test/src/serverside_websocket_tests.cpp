@@ -273,7 +273,7 @@ public:
             if (data_size < Frames::data_length_126) {
                 frame.emplace_back((uint8_t) (data_size & 0x7f));
 
-            } else if (data_size <= Frames::data_length_65536) {
+            } else if (data_size < Frames::data_length_65536) {
                 uint16_t netshort = htons((uint16_t)data_size);
                 frame.emplace_back(Frames::frame_type_server_126);
                 frame.emplace_back((uint8_t) (netshort & 0x00ff));

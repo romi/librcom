@@ -62,7 +62,7 @@ namespace rcom {
                 virtual ssize_t getrandom(void *buf, size_t buflen, unsigned int flags) = 0;
         
                 // Poll
-                virtual WaitStatus wait(int sockfd, int timeout) = 0;
+                virtual WaitStatus wait(int sockfd, int timeout_ms) = 0;
         };
 }
 #endif // _LIBRCOM_ISYSTEM_H

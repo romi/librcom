@@ -180,3 +180,106 @@ TEST_F(rcommessagehandler_tests, response_contains_expected_result)
         ASSERT_EQ(received_result["key"], "test value");
 }
 
+
+TEST_F(rcommessagehandler_tests, response_echoes_the_request_seq)
+{
+        // Arrange
+        RcomMessageHandler message_handler(handler_);
+        rcom::MemBuffer message;
+        message.printf("{\"method\": \"toto\", \"seq\": 42}");
+        result_ = nlohmann::json::parse("{\"key\": \"test value\"}");
+
+        EXPECT_CALL(handler_, execute(_,_,_,An<nlohmann::json&>(),_))
+                .WillOnce(Invoke(this, &rcommessagehandler_tests::set_result));
+        
+        EXPECT_CALL(websocket_, send(_,_))
+                .WillOnce(DoAll(Invoke(this, &rcommessagehandler_tests::send),
+                                Return(true)));
+        
+        // Act
+        message_handler.onmessage(ws_server_, websocket_, message, rcom::kTextMessage);
+
+        // Assert
+        nlohmann::json reply = nlohmann::json::parse(output_);
+        ASSERT_EQ(reply["seq"], 42);
+}
+
+TEST_F(rcommessagehandler_tests, error_response_echoes_the_request_seq)
+{
+        // Arrange
+        RcomMessageHandler message_handler(handler_);
+        rcom::MemBuffer message;
+        message.printf("{\"method\": \"toto\", \"seq\": 7}");
+        arrange_error(RPCError::kMethodNotFound, "MESSAGE");
+
+        EXPECT_CALL(handler_, execute(_,_,_,An<nlohmann::json&>(),_))
+                .WillOnce(Invoke(this, &rcommessagehandler_tests::set_error));
+        
+        EXPECT_CALL(websocket_, send(_,_))
+                .WillOnce(DoAll(Invoke(this, &rcommessagehandler_tests::send),
+                                Return(true)));
+        
+        // Act
+        message_handler.onmessage(ws_server_, websocket_, message, rcom::kTextMessage);
+
+        // Assert
+        nlohmann::json reply = nlohmann::json::parse(output_);
+        ASSERT_EQ(reply["seq"], 7);
+        ASSERT_EQ(error_code(), RPCError::kMethodNotFound);
+}
+
+TEST_F(rcommessagehandler_tests, response_has_no_seq_when_request_has_none)
+{
+        // Arrange
+        RcomMessageHandler message_handler(handler_);
+        rcom::MemBuffer message;
+        message.printf("{\"method\": \"toto\"}");
+        result_ = nlohmann::json::parse("{\"key\": \"test value\"}");
+
+        EXPECT_CALL(handler_, execute(_,_,_,An<nlohmann::json&>(),_))
+                .WillOnce(Invoke(this, &rcommessagehandler_tests::set_result));
+        
+        EXPECT_CALL(websocket_, send(_,_))
+                .WillOnce(DoAll(Invoke(this, &rcommessagehandler_tests::send),
+                                Return(true)));
+        
+        // Act
+        message_handler.onmessage(ws_server_, websocket_, message, rcom::kTextMessage);
+
+        // Assert
+        nlohmann::json reply = nlohmann::json::parse(output_);
+        ASSERT_FALSE(reply.contains("seq"));
+}
+
+TEST_F(rcommessagehandler_tests, binary_request_error_is_sent_as_json_text)
+{
+        // Arrange
+        RcomMessageHandler message_handler(handler_);
+        rcom::MemBuffer message;
+        message.printf("{\"method\": \"toto\", \"seq\": 3}");
+        rcom::MessageType sent_type = rcom::kBinaryMessage;
+
+        EXPECT_CALL(handler_, execute(_,_,_,An<rcom::MemBuffer&>(),_))
+                .WillOnce(Invoke([](const std::string&, const std::string&,
+                                    nlohmann::json&, rcom::MemBuffer&,
+                                    RPCError& error) {
+                        error.code = RPCError::kInvalidParams;
+                        error.message = "bad params";
+                }));
+        
+        EXPECT_CALL(websocket_, send(_,_))
+                .WillOnce(DoAll(Invoke(this, &rcommessagehandler_tests::send),
+                                SaveArg<1>(&sent_type),
+                                Return(true)));
+        
+        // Act
+        message_handler.onmessage(ws_server_, websocket_, message, rcom::kBinaryMessage);
+
+        // Assert
+        ASSERT_EQ(sent_type, rcom::kTextMessage);
+        nlohmann::json reply = nlohmann::json::parse(output_);
+        ASSERT_EQ(error_code(), RPCError::kInvalidParams);
+        ASSERT_EQ(reply["error"]["message"], "bad params");
+        ASSERT_EQ(reply["method"], "toto");
+        ASSERT_EQ(reply["seq"], 3);
+}

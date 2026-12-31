@@ -61,10 +61,9 @@ namespace  rcom
         {
         }
 
-        WaitStatus Linux::wait(int sockfd, int timeout)
+        WaitStatus Linux::wait(int sockfd, int timeout_ms)
         {
                 WaitStatus retval = kWaitError;
-                int timeout_ms = (int) (timeout * 1000.0);
                 
                 struct pollfd fds[1];
                 fds[0].fd = sockfd;

@@ -174,7 +174,7 @@ namespace rcom {
                 if (length < Frames::data_length_126) {
                         frame[n++] = (uint8_t) (0x80 | (length & 0x7f));
                 
-                } else if (length <= Frames::data_length_65536) {
+                } else if (length < Frames::data_length_65536) {
                         uint16_t netshort = htons((uint16_t)length);
                         frame[n++] = Frames::frame_type_client_254;
                         frame[n++] = (uint8_t) (netshort & 0x00ff);

@@ -24,6 +24,7 @@
 #ifndef _LIBRCOM_REGISTRYLOOKUPSERVER_H_
 #define _LIBRCOM_REGISTRYLOOKUPSERVER_H_
 
+#include <atomic>
 #include <string>
 #include <thread>
 #include "rcom/ILog.h"
@@ -40,7 +41,7 @@ namespace rcom {
                 int socket_;
                 std::unique_ptr<std::thread> thread_;
                 std::string address_;
-                bool quit_;
+                std::atomic<bool> quit_;
 
                 void init(uint16_t port);
                 void receiveLookupRequests();
