@@ -73,6 +73,7 @@ namespace rcom {
                 if (!socket.read(&c, 1)) {
                         error("read_char failed");
                 }
+                //printf("%c", c);
                 handle_char(c);
         }
 
